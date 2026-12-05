@@ -19,6 +19,8 @@ export async function getScriptDb(): Promise<{ db: Db; client: MongoClient }> {
   }
   const client = new MongoClient(uri, {
     appName: "sentinel-scripts",
+    serverSelectionTimeoutMS: 12_000,
+    connectTimeoutMS: 12_000,
   });
   await client.connect();
   return { db: client.db(DB_NAME), client };

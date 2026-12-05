@@ -1,5 +1,5 @@
 /**
- * Deterministic synthetic seed for Sentinel demo.
+ * Fast demo seed — planted scenarios only (~100 txs, not 2k fillers).
  * Run: npm run seed
  */
 import "dotenv/config";
@@ -198,74 +198,21 @@ async function main() {
     }
   );
 
-  // Fill to ~40 with benign entities
-  const firstNames = [
-    "Nora", "James", "Priya", "Omar", "Elena", "Chris", "Yuki", "Ava",
-    "Ben", "Clara", "Diego", "Fiona", "Gabe", "Hana", "Ian", "Jules",
-  ];
-  const companies = [
-    "Riverstone Foods", "Atlas Print Co", "Beacon Solar", "Copperline Tools",
-    "Delta Freight", "Ember Design", "Falcon Insurance", "Granite Soft",
-    "Harbor Dental", "Iris Analytics", "Jade Textiles", "Kepler Labs",
-  ];
-  let ei = 0;
-  for (const n of firstNames) {
-    entities.push({
-      _id: `ent_person_${pad(++ei)}`,
-      type: "person",
-      name: `${n} ${["Walsh", "Nguyen", "Patel", "Garcia", "Schmidt"][ei % 5]}`,
-      aliases: [],
-      country: ["US", "CA", "GB", "DE", "IN"][ei % 5],
-      dateOfBirth: `19${70 + (ei % 25)}-${pad((ei % 12) + 1, 2)}-${pad((ei % 28) + 1, 2)}`,
-      riskTags: [],
-    });
-  }
-  let ci = 0;
-  for (const n of companies) {
-    entities.push({
-      _id: `ent_co_${pad(++ci)}`,
-      type: "company",
-      name: n,
-      aliases: [n.split(" ")[0]],
-      country: ["US", "CA", "GB", "DE", "SG", "AU"][ci % 6],
-      incorporationDate: `${2000 + (ci % 20)}-${pad((ci % 12) + 1, 2)}-01`,
-      riskTags: [],
-    });
-  }
-
+  // Demo-only cast — no filler entities (keeps seed fast)
   await db.collection(COLLECTIONS.entities).insertMany(entities as unknown as Record<string, unknown>[]);
   console.log(`entities: ${entities.length}`);
 
-  // ─── Ownership (~25) ──────────────────────────────────────────
+  // ─── Ownership (scenario chains only) ─────────────────────────
   const ownership: Ownership[] = [
-    // Scenario 1 chain: Alice → Shell1 → Shell2 → Viktor UBO; Shell2 → Cayman
     { ownerId: "ent_alice_chen", ownedId: "ent_shell_1", percent: 100, role: "shareholder", source: "registry" },
     { ownerId: "ent_shell_1", ownedId: "ent_shell_2", percent: 100, role: "shareholder", source: "registry" },
     { ownerId: "ent_viktor_ubo", ownedId: "ent_shell_2", percent: 100, role: "ubo", source: "leaked_ubo_file" },
     { ownerId: "ent_shell_2", ownedId: "ent_offshore_holdco", percent: 60, role: "shareholder", source: "registry" },
-    // Scenario 3
     { ownerId: "ent_sofia_mendes", ownedId: "ent_brightpath", percent: 40, role: "director", source: "registry" },
     { ownerId: "ent_sofia_mendes", ownedId: "ent_brightpath", percent: 35, role: "ubo", source: "registry" },
-    // Scenario 4
     { ownerId: "ent_acme_corp", ownedId: "ent_acme_payroll", percent: 100, role: "shareholder", source: "registry" },
-    // Scenario 6
     { ownerId: "ent_clearview_tech", ownedId: "ent_summit_procurement", percent: 0, role: "director", source: "contract" },
   ];
-
-  // Extra ownership among fillers
-  for (let i = 1; i <= 17; i++) {
-    const owner = entities.find((e) => e._id === `ent_person_${pad(i)}`);
-    const owned = entities.find((e) => e._id === `ent_co_${pad(((i - 1) % 12) + 1)}`);
-    if (owner && owned) {
-      ownership.push({
-        ownerId: owner._id,
-        ownedId: owned._id,
-        percent: 10 + (i % 40),
-        role: i % 3 === 0 ? "director" : "shareholder",
-        source: "registry",
-      });
-    }
-  }
 
   await db.collection(COLLECTIONS.ownership).insertMany(ownership as unknown as Record<string, unknown>[]);
   console.log(`ownership: ${ownership.length}`);
@@ -304,20 +251,15 @@ async function main() {
   addAccount("acc_mohammad", "ent_mohammad_us", "US", 600);
   addAccount("acc_summit", "ent_summit_procurement", "US", 900);
   addAccount("acc_clearview", "ent_clearview_tech", "DE", 1500);
-
-  // Filler accounts
-  let ai = 0;
-  for (const e of entities) {
-    if (accounts.some((a) => a.holderEntityId === e._id)) continue;
-    if (ai >= 30) break;
-    ai++;
-    addAccount(`acc_fill_${pad(ai)}`, e._id, e.country, 100 + ai * 10);
-  }
+  // Cash sources for structuring scenario (hardcoded, not filler noise)
+  addAccount("acc_cash_1", "ent_northwind_corp", "US", 200);
+  addAccount("acc_cash_2", "ent_acme_corp", "US", 200);
+  addAccount("acc_cash_3", "ent_summit_procurement", "US", 200);
 
   await db.collection(COLLECTIONS.accounts).insertMany(accounts as unknown as Record<string, unknown>[]);
   console.log(`accounts: ${accounts.length}`);
 
-  // ─── Transactions (~2000 + planted) ───────────────────────────
+  // ─── Transactions (planted scenarios only — no 2k filler) ─────
   const txs: Transaction[] = [];
   let txCounter = 0;
   function tx(
@@ -342,26 +284,7 @@ async function main() {
     };
   }
 
-  // Normal noise between filler accounts
-  const fillAccs = accounts.filter((a) => a.accountId.startsWith("acc_fill_"));
-  for (let i = 0; i < 1850; i++) {
-    const a = fillAccs[i % fillAccs.length];
-    const b = fillAccs[(i * 7 + 3) % fillAccs.length];
-    if (!a || !b || a.accountId === b.accountId) continue;
-    txs.push(
-      tx(
-        a.accountId,
-        b.accountId,
-        50 + ((i * 137) % 8000),
-        daysAgo(1 + (i % 180), 8 + (i % 10)),
-        i % 5 === 0 ? "wire" : "ach",
-        i % 7 === 0 ? "invoice payment" : "goods"
-      )
-    );
-  }
-
-  // ── Scenario 1: Shell layering (within 48h, just under $10k) ──
-  // A → Shell1 → Shell2 → offshore
+  // Scenario 1: shell layering
   const s1t0 = daysAgo(3, 10);
   const s1t1 = new Date(s1t0.getTime() + 6 * 3600 * 1000);
   const s1t2 = new Date(s1t0.getTime() + 30 * 3600 * 1000);
@@ -371,14 +294,15 @@ async function main() {
     tx("acc_shell_2", "acc_cayman", 9750, s1t2, "wire", "capital contribution", "tx_s1_layer_3")
   );
 
-  // ── Scenario 2: Structuring / smurfing ──
+  // Scenario 2: structuring / smurfing
   const branches = ["Downtown", "Airport", "Midtown", "Harbor", "Westside", "Northgate", "Plaza", "Station", "Campus"];
   const smurfAmounts = [9200, 9450, 9800, 9550, 9900, 9300, 9700, 9600, 9850];
+  const cashSrc = ["acc_cash_1", "acc_cash_2", "acc_cash_3"] as const;
   smurfAmounts.forEach((amt, i) => {
-    const day = 5 - Math.floor(i / 3); // across 3 days
+    const day = 5 - Math.floor(i / 3);
     txs.push(
       tx(
-        `acc_fill_${pad((i % 10) + 1)}`,
+        cashSrc[i % cashSrc.length],
         "acc_marcus",
         amt,
         daysAgo(day, 9 + (i % 6)),
@@ -389,21 +313,13 @@ async function main() {
     );
   });
 
-  // ── Scenario 3: Adverse media wire ──
+  // Scenario 3: adverse media wire
   txs.push(
-    tx(
-      "acc_northwind",
-      "acc_brightpath",
-      125000,
-      daysAgo(2, 14),
-      "wire",
-      "logistics services Q4",
-      "tx_s3_adverse"
-    )
+    tx("acc_northwind", "acc_brightpath", 125000, daysAgo(2, 14), "wire", "logistics services Q4", "tx_s3_adverse")
   );
 
-  // ── Scenario 4: Payroll — 12 months identical + flagged large ──
-  for (let m = 1; m <= 12; m++) {
+  // Scenario 4: payroll — 3 months history (enough pattern) + flagged funding
+  for (let m = 1; m <= 3; m++) {
     for (let e = 1; e <= 5; e++) {
       txs.push(
         tx(
@@ -417,7 +333,6 @@ async function main() {
         )
       );
     }
-    // Corporate funding of payroll trust (triggers amount rule on latest)
     txs.push(
       tx(
         "acc_acme_corp",
@@ -431,20 +346,12 @@ async function main() {
     );
   }
 
-  // ── Scenario 5: Name collision — ordinary wire ──
+  // Scenario 5: name collision
   txs.push(
-    tx(
-      "acc_mohammad",
-      "acc_fill_001",
-      15200,
-      daysAgo(1, 16),
-      "wire",
-      "equipment purchase",
-      "tx_s5_collision"
-    )
+    tx("acc_mohammad", "acc_northwind", 15200, daysAgo(1, 16), "wire", "equipment purchase", "tx_s5_collision")
   );
 
-  // ── Scenario 6: Conflicting — new high-value counterparty (+ similar) ──
+  // Scenario 6: conflicting + clean ClearView history
   txs.push(
     tx(
       "acc_summit",
@@ -465,13 +372,11 @@ async function main() {
       "tx_s6_conflict_b"
     )
   );
-
-  // A few clean ClearView history txs so "clean history" is true on their side
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 4; i++) {
     txs.push(
       tx(
         "acc_clearview",
-        `acc_fill_${pad((i % 10) + 1)}`,
+        "acc_northwind",
         5000 + i * 500,
         daysAgo(40 + i * 20, 12),
         "wire",
@@ -484,7 +389,7 @@ async function main() {
   await db.collection(COLLECTIONS.transactions).insertMany(txs as unknown as Record<string, unknown>[]);
   console.log(`transactions: ${txs.length}`);
 
-  // ─── Sanctions (~30) ──────────────────────────────────────────
+  // ─── Sanctions (demo-critical only) ───────────────────────────
   const sanctions: Sanction[] = [
     {
       name: "Viktor Petrov",
@@ -511,51 +416,11 @@ async function main() {
       sourceUrl: "https://sanctions.example/eu/hassan-alrashid",
     },
   ];
-  const sanctionNames = [
-    ["Ivan Volkov", "RU", "OFAC SDN"],
-    ["Elena Sokolova", "RU", "OFAC SDN"],
-    ["Carlos Mendez", "VE", "OFAC SDN"],
-    ["Ahmed Al-Farsi", "IR", "OFAC SDN"],
-    ["Li Wei Chen", "KP", "UN"],
-    ["Fatima Zahra", "SY", "EU"],
-    ["Dmitri Orlov", "RU", "OFAC SDN"],
-    ["Youssef Haddad", "LB", "OFAC SDN"],
-    ["Park Ji-hoon", "KP", "UN"],
-    ["Natalia Kuznetsova", "BY", "EU"],
-    ["Hassan Abboud", "SY", "OFAC SDN"],
-    ["Sergei Morozov", "RU", "OFAC SDN"],
-    ["Amir Kazemi", "IR", "OFAC SDN"],
-    ["Olga Ivanova", "RU", "EU"],
-    ["Rami Khalil", "SY", "UN"],
-    ["Boris Nemtsov Jr", "RU", "OFAC SDN"],
-    ["Mei Ling Zhou", "CN", "OFAC SDN"],
-    ["Andrei Popov", "MD", "EU"],
-    ["Samir Qureshi", "PK", "OFAC SDN"],
-    ["Tatiana Belova", "RU", "OFAC SDN"],
-    ["Karim Bouazizi", "TN", "EU"],
-    ["Wei Zhang", "CN", "UN"],
-    ["Pavel Smirnov", "RU", "OFAC SDN"],
-    ["Layla Mansour", "IQ", "OFAC SDN"],
-    ["Nikolai Petrovich", "RU", "EU"],
-    ["Omar Farouk", "SD", "OFAC SDN"],
-    ["Anastasia Volkova", "RU", "OFAC SDN"],
-  ] as const;
-
-  sanctionNames.forEach(([name, country, program], i) => {
-    sanctions.push({
-      name,
-      aliases: [name.split(" ")[0]],
-      program,
-      country,
-      listedAt: daysAgo(400 + i * 30),
-      sourceUrl: `https://sanctions.example/${program.toLowerCase().replace(/\s/g, "-")}/${i}`,
-    });
-  });
 
   await db.collection(COLLECTIONS.sanctions).insertMany(sanctions as unknown as Record<string, unknown>[]);
   console.log(`sanctions: ${sanctions.length}`);
 
-  // ─── News (~40) ───────────────────────────────────────────────
+  // ─── News (scenario-critical only) ────────────────────────────
   const news: NewsItem[] = [
     {
       entityName: "Sofia Mendes",
@@ -584,31 +449,15 @@ async function main() {
       publishedAt: daysAgo(100),
       sentiment: "adverse",
     },
-  ];
-
-  const neutralOrgs = entities.filter((e) => e.type === "company").slice(0, 20);
-  neutralOrgs.forEach((e, i) => {
-    news.push({
-      entityName: e.name,
-      headline: `${e.name} reports steady quarterly results`,
-      snippet: `${e.name} posted revenue in line with analyst expectations.`,
-      url: `https://news.example/neutral/${e._id}`,
-      publishedAt: daysAgo(10 + i * 3),
+    {
+      entityName: "Acme Industrial Corp",
+      headline: "Acme Industrial Corp reports steady quarterly results",
+      snippet: "Payroll and ops funding remain routine.",
+      url: "https://news.example/acme-neutral",
+      publishedAt: daysAgo(12),
       sentiment: "neutral",
-    });
-  });
-
-  // More adverse fillers
-  for (let i = 0; i < 17; i++) {
-    news.push({
-      entityName: sanctions[i + 3]?.name || `Entity ${i}`,
-      headline: `Sanctions watch: ${sanctions[i + 3]?.name || "individual"} under scrutiny`,
-      snippet: "Market monitors flag potential exposure through opaque ownership structures.",
-      url: `https://news.example/watch/${i}`,
-      publishedAt: daysAgo(50 + i * 5),
-      sentiment: "adverse",
-    });
-  }
+    },
+  ];
 
   await db.collection(COLLECTIONS.news).insertMany(news as unknown as Record<string, unknown>[]);
   console.log(`news: ${news.length}`);
