@@ -1,0 +1,8 @@
+SYNTHETIC FIXTURE — NOT A REAL CONTRACT
+Document: Master Payroll Services Agreement
+Parties: Acme Industrial Corp ("Employer") and Acme Industrial Payroll Trust ("Processor")
+Effective: 2015-01-01
+Terms: Employer funds Processor monthly for employee net pay + taxes.
+Typical monthly funding: USD 45,000 (±5%).
+Employees: Dana Kim, Lee Kim, Pat Kim, Sam Kim, Jordan Kim.
+Labeled: synthetic supporting record for AML demo scenario 4 (false-positive payroll).

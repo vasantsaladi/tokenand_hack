@@ -1,0 +1,7 @@
+SYNTHETIC FIXTURE — NOT A REAL CONTRACT
+Document: Enterprise Software License Agreement
+Parties: Summit Procurement Group ("Customer") and ClearView Technologies Ltd ("Vendor")
+PO: inaugural enterprise license
+Amount authorized: up to USD 200,000 across phases
+Vendor history: clean — established DE software company (incorporation 2012).
+Labeled: synthetic supporting record for AML demo scenario 6 (conflicting / learning).

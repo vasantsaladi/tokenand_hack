@@ -1,0 +1,8 @@
+SYNTHETIC FIXTURE — NOT A REAL INVOICE
+Invoice: ACME-PAY-2025-11
+From: Acme Industrial Payroll Trust
+To: Acme Industrial Corp
+Amount: USD 45,000
+Memo: monthly payroll funding
+Schedule: recurring identical amount for 12 prior months in ledger.
+Labeled: synthetic supporting record for AML demo scenario 4.

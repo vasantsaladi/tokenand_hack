@@ -10,6 +10,10 @@ npm run build
 npm run lint
 npm run test:e2e
 npm run dev
+npm run seed
+npm run indexes
+npm run try-tools
+npm run try-agent -- alert_s1_layering
 ```
 
 `npm run test:e2e` runs the Playwright end-to-end suite. It requires a MongoDB instance
@@ -21,25 +25,27 @@ reachable via `MONGODB_URI` and the Playwright browsers installed
 ## Project Structure
 
 - `app/`: Next.js App Router pages, layout, and global styles
-- `app/page.tsx`: home page server component that renders the MongoDB connection badge
-- `db/connection-status.ts`: server-side data access (MongoDB `ping` health check)
-- `lib/mongodb.ts`: MongoDB client singleton (sets the `appName` connection metadata)
-- `lib/utils.ts`: shared UI helpers (`cn` class merger)
-- `components/ui/`: shadcn/ui components
-- `tests/e2e/`: Playwright end-to-end tests
-- `README.md`: setup and architecture guide
+- `app/page.tsx`: Sentinel alert queue
+- `app/investigations/[id]/page.tsx`: live investigation workspace
+- `app/memory/page.tsx`: analyst feedback memory
+- `app/api/`: alerts, investigations, feedback routes
+- `lib/mongodb.ts`: MongoDB client singleton
+- `lib/db.ts`: `getDb` / `getScriptDb` (db name from `MONGODB_DB`)
+- `lib/llm.ts`: OpenAI-compatible `chatJSON` + embedding helpers
+- `lib/agent/`: investigation loop and MongoDB tools
+- `scripts/seed.ts` / `scripts/indexes.ts` / `scripts/try-tools.ts`
+- `components/`: UI (queue, investigation, graph, memory)
+- `README.md`: setup and demo script
 - `EDD.md`: MongoDB entity/document schema contract
 
 ## Environment Variables and Configuration
 
 Required:
 
-- `MONGODB_URI`: MongoDB connection string used by the app and the end-to-end tests
-
-Configuration files:
-
-- `.env.example`: example environment values
-- `.env`: local environment values (create from the example with `cp .env.example .env`)
+- `MONGODB_URI`: MongoDB connection string
+- `MONGODB_DB`: defaults to `sentinel`
+- `LLM_API_KEY` / `LLM_MODEL` / `LLM_BASE_URL`: chat completions (heuristic fallback if LLM fails)
+- `YOU_API_KEY`: optional You.com search; falls back to seeded news
 
 ## MongoDB Skills
 
